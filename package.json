@@ -1,0 +1,21 @@
+{
+  "name": "rust-clan-companion",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rust Clan Companion — веб-приложение и Telegram-бот для клана в Rust (только официальный Rust+ / WebSocket)",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w server",
+    "dev:worker": "npm run dev:worker -w server",
+    "dev:web": "npm run dev -w web",
+    "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "test": "npm run test -w server",
+    "build": "npm run build -w web"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

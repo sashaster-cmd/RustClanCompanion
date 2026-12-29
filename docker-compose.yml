@@ -1,0 +1,93 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-rustclan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-rustclan}
+      POSTGRES_DB: ${POSTGRES_DB:-rustclan}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-rustclan} -d ${POSTGRES_DB:-rustclan}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  server:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:8080}
+      JWT_SECRET: ${JWT_SECRET:-change-me-to-a-long-random-string-at-least-32-chars}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      DATABASE_URL: postgres://${POSTGRES_USER:-rustclan}:${POSTGRES_PASSWORD:-rustclan}@postgres:5432/${POSTGRES_DB:-rustclan}
+      REDIS_URL: redis://redis:6379
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      RUSTPLUS_USE_PROXY: ${RUSTPLUS_USE_PROXY:-true}
+      RUSTPLUS_MIN_COMMAND_INTERVAL_MS: ${RUSTPLUS_MIN_COMMAND_INTERVAL_MS:-350}
+      RUSTPLUS_COMMAND_TIMEOUT_MS: ${RUSTPLUS_COMMAND_TIMEOUT_MS:-8000}
+      RUSTPLUS_TEAM_POLL_SECONDS: ${RUSTPLUS_TEAM_POLL_SECONDS:-20}
+      RUSTPLUS_MARKERS_POLL_SECONDS: ${RUSTPLUS_MARKERS_POLL_SECONDS:-50}
+      RUSTPLUS_MAP_REFRESH_HOURS: ${RUSTPLUS_MAP_REFRESH_HOURS:-6}
+      RUSTPLUS_MAX_QUEUE: ${RUSTPLUS_MAX_QUEUE:-50}
+      VENDING_WINDOW_HOURS: ${VENDING_WINDOW_HOURS:-12}
+      VENDING_MIN_SAMPLES: ${VENDING_MIN_SAMPLES:-5}
+      VENDING_CACHE_SECONDS: ${VENDING_CACHE_SECONDS:-45}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.server
+    restart: unless-stopped
+    command: ["npm", "run", "start:worker", "-w", "server"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-rustclan}:${POSTGRES_PASSWORD:-rustclan}@postgres:5432/${POSTGRES_DB:-rustclan}
+      REDIS_URL: redis://redis:6379
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TIMER_WORKER_CONCURRENCY: ${TIMER_WORKER_CONCURRENCY:-5}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      server:
+        condition: service_started
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    depends_on:
+      - server
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  pgdata:
+  redisdata:
