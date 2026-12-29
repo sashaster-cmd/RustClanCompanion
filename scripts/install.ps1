@@ -154,6 +154,17 @@ if (-not $NoAutoUpdate) {
   Write-Host 'Автообновление не включаю (-NoAutoUpdate).'
 }
 
+# ---------- 5. Ярлык на рабочем столе ----------
+$desktop = [Environment]::GetFolderPath('Desktop')
+$wsh = New-Object -ComObject WScript.Shell
+$lnk = $wsh.CreateShortcut((Join-Path $desktop 'Rust Clan Companion.lnk'))
+$lnk.TargetPath = 'cmd.exe'
+$lnk.Arguments = "/c start $url"
+$lnk.WorkingDirectory = $root
+$lnk.IconLocation = 'shell32.dll,14'
+$lnk.Save()
+Write-Host 'Ярлык «Rust Clan Companion» создан на рабочем столе.' -ForegroundColor Green
+
 Write-Host ''
 Write-Host 'Готово!' -ForegroundColor Green
 Write-Host "Открой в браузере: $url"
